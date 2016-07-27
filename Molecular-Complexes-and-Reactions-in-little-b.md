@@ -1,6 +1,5 @@
-Little b is a modeling language built to help systems biologists construct shareable ODE mathematical models representing systems of biochemical reactions.  Users write descriptions of molecules and reactions, and annotate the reactions with kinetic data and rate equations.  The language dynamically infers new classes of molecules implied by the reactions and provides facilities for generating mathematical models (currently only for Matlab).  
 
-# Molecular Complexes and Reactions in little b
+
 
 In little b, molecular complexes are represented as graphs of connected
 components called monomers. Each monomer has one or more sites which may
