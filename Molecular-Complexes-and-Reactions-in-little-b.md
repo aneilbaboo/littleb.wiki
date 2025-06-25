@@ -12,7 +12,6 @@ Symbolic math expressions are also simplified. Any non-numerical object is treat
 
 In little b, molecular complexes are represented as graphs, which are just another kind of object. The next section covers the syntax for building up molecular complexes. But as far as the math system goes, these graph-objects can act as symbolic variables within mathematical expressions. Little b builds up complex symbolic mathematical expressions this way.
 
-```lisp
 
 ## Defining molecular complexes
 
