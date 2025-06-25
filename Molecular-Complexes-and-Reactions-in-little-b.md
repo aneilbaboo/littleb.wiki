@@ -1,22 +1,32 @@
+Little b is a language for building mathematical models of biochemical and cellular systems, particularly ordinary differential equation models. Writing these models can be quite difficult because each type of molecule in the system needs to be represented by a different mathematical variable, and even relatively simple systems can involve thousands of variables and equations. Little b lets you write about molecules, reactions, and cells in a high level language. It also includes a symbolic math subsystem complete with support for physical units and dimensions. So at a high conceptual level, you write about about reactions at a high level of abstraction, close to how you might think of them as a biologist.  
 
+Biological molecules bind together and form complexes. The association of many different proteins with each other results in a combinatorial explosion in the different specific types of molecular species. Normally, each one of them needs to be accounted for by hand when writing a mathematical model. Little b handles it for you. You specify the reactions at a high level using a graph-based pattern language, and associate the reactions with rate functions and constants. Little b does the rest. Currently, you can output the models to a Matlab file and simulate it there.
 
+## How the math system works
 
-In little b, molecular complexes are represented as graphs of connected
-components called monomers. Each monomer has one or more sites which may
-be either bond sites or state sites. Bond sites represent regions of interaction
-between monomers. State sites represent modifications – different states – of
-a part of a molecule.
-Monomers are defined using the defmonomer form. Let’s define a molecule
+Little b is built using Lisp, but it provides some convenient macros for writing math with traditional infix syntax. This system simplifies mathematical expressions and even handles units and dimensions.
+
+For example, when you write `{ 4 newtons * 3 meters }`, little b simplifies the expression to `{ 12 joules }`, and prints this out at the command prompt. This is all based on a basis set of units representing mass, time, charge, etc, so you could equivalently express this as `{2 kilo grams * 2 meters / {1 second ^ 2}}`.
+
+Symbolic math expressions are also simplified. Any non-numerical object is treated as a variable. For example, you could use keywords for mathematical variables: `{:a + :a + :b}` becomes `{2 :a + :b}`. You could evaluate this expression providing values to `:a` and `:b` as follows: `{2 :a + :b}.(eval-vars [:a 1 :b 2])`. 
+
+In little b, molecular complexes are represented as graphs, which are just another kind of object. The next section covers the syntax for building up molecular complexes. But as far as the math system goes, these graph-objects can act as symbolic variables within mathematical expressions. Little b builds up complex symbolic mathematical expressions this way.
+
+```lisp
+
+## Defining molecular complexes
+
+In little b, molecular complexes are represented as graphs of connected components called monomers. Each monomer has one or more sites which may be either bond sites or state sites. Bond sites represent regions of interaction between monomers. State sites represent modifications – different states – of a part of a molecule. Monomers are defined using the defmonomer form. Let’s define a molecule
 called scaffold with three bond sites:
 
-```
+```lisp
 (defmonomer scaffold a b c)
 ```
 
 <img width="130" alt="screen shot 2016-07-27 at 11 32 53 am" src="https://cloud.githubusercontent.com/assets/2592723/17187420/fed1e142-53ed-11e6-9027-7fbbfe391199.png">
 
 That’s it. Now let’s define a kinase called mapk:
-```
+```lisp
 (defmonomer mapk s (psite :states (member :u :p)))
 ```
 <img width="157" alt="screen shot 2016-07-27 at 11 34 24 am" src="https://cloud.githubusercontent.com/assets/2592723/17187440/160c1d96-53ee-11e6-8ae7-de5c322f9b70.png">
@@ -34,7 +44,7 @@ additional information about a site. For example, to specify that the psite is a
 serine residue, we might adopt a convention of using the tag :serine to indicate 
 this. In addition, we may wish to record the amino acid identifier. In this
 case, ser405:
-```
+```lisp
 (defmonomer mapk
  s
  (psite :states (member :u :p)
@@ -44,7 +54,7 @@ case, ser405:
 ## Describing complexes using []
 Complexes are described using the square brackets. A complex consisting of a
 single monomer uses only one pair of square brackets. For example,
-```
+```lisp
 [scaffold _ _ _]
 ```
 
@@ -55,11 +65,11 @@ unconnected, indicated by the _ symbol. The sites are specified in order, and
 the values specified are called the bindings. Alternatively, one could refer to
 the sites by name like so.
 
-```
+```lisp
 [scaffold A._ B._ C._]
 ```
 or 
-```
+```lisp
 [scaffold B._ C._ A._]
 ``` 
 etc.
@@ -77,7 +87,7 @@ specified when two sites share the same binding and the binding is a positive
 number. Here is a scaffold in which an intramolecular bond connects sites B
 and C:
 
-```
+```lisp
 [scaffold _ 1 1]
 ```
 
@@ -85,16 +95,18 @@ These numbers (always positive integers) are called bond labels. They can
 appear in any order, need not start at 1, but must be positive integers. This
 means that the following forms are all equivalent:
 
-```[scaffold _ 1 1] == [scaffold _ 2 2] == [scaffold _ 999 999]```
+```lisp
+[scaffold _ 1 1] == [scaffold _ 2 2] == [scaffold _ 999 999]
+```
 
 Note, we also could have specified this bond by referring explicitly to site
 names, like so:
-```
+```lisp
 [scaffold C.1 B.1]
 ```
 or so:
 
-```
+```lisp
 [scaffold B.1 C.1 A._]
 ```
 <img width="115" alt="screen shot 2016-07-27 at 11 41 32 am" src="https://cloud.githubusercontent.com/assets/2592723/17187664/1645359e-53ef-11e6-962d-dd3dcf0988a1.png">
@@ -104,13 +116,13 @@ Specifying state
 Like bonds, states are specified by supplying a value at the position or after the
 name of a site. For example, to specify the phosphorylated form of one of the
 kinases, we’d write:
-```
+```lisp
 [mapk _ :p] 
 ```
 <img width="150" alt="screen shot 2016-07-27 at 11 41 54 am" src="https://cloud.githubusercontent.com/assets/2592723/17187681/251d3eb8-53ef-11e6-8e50-4734671c31bd.png">
 
 or alternatively,
-```
+```lisp
 [mapk psite.p] ; (the S site unbound by default)
 ```
 
@@ -126,16 +138,16 @@ monomers together. All that’s required is an outer set of square brackets. A
 bond label bound to sites in different monomers indicates an intermolecular
 bond. Here, the scaffold A site is connected to the mapk S site, and the mapk
 monomer is unphosphorylated (Psite state= :U):
-```
+```lisp
 [[scaffold 1 _ _][mapk 1 :u]]
 ```
 <img width="230" alt="screen shot 2016-07-27 at 11 42 49 am" src="https://cloud.githubusercontent.com/assets/2592723/17187730/4a886c40-53ef-11e6-8532-e70521fe4707.png">
 
 alternatively:
-```
+```lisp
 [[scaffold 1][mapk 1]]
 ```
-```
+```lisp
 [[scaffold A.1][mapk S.1 Psite.u]]
 ```
 etc.
@@ -155,7 +167,7 @@ state for a state site.
 For example, to specify all complexes in which the scaffold is bound to mapk
 via the A and S sites, we write:
 
-```
+```lisp
 [[scaffold 1 * *][mapk 1 *]]
 ```
 
@@ -168,7 +180,7 @@ accessor field T0 is available which allows you to set the initial conditions of
 complex-species-types matching the pattern. For example, this sets the T0
 initial condition of all complex-species-types containing an A/S bond between a
 scaffold and mapk:
-```
+```lisp
 {[[scaffold 1 * *][mapk 1 *]].t0 := 5}
 ```
 
@@ -188,12 +200,12 @@ For example,
 Wildcard monomer patterns start with an asterisk, and allow matching of any
 monomer. They look like this:
 
-```
+```lisp
 [* site-patterns] 
 ```
 
 Each site pattern has the following form:
-```
+```lisp
 label-pattern.binding
 ```
 
@@ -202,27 +214,27 @@ or one of its tags. By default, the list is interpreted as an “and” requirem
 That is, the site’s labels (tags + name) should include all of the specified
 labels. For example,
 
-```
+```lisp
 [* (serine psite)]
 ```
 matches all complexes containing a serine phosphorylation site. More complex
 logical pattern matches can be built by explicitly specifying and, or and not
 prefix expressions. E.g.,
-```
+```lisp
 [* (and (or :tyrosine :serine) (not :psite))]
 ```
 matches any monomer with the tags :tyrosine or :serine, but not with the tag
 :psite.
 The binding is specified after the dot.
 To specify site state, use the dot operator:
-```
+```lisp
 [* (serine psite).[:u :p]]
 ```
 The .[] indicates that the site is a state site. The values inside the .[] are
 treated by default as a logical OR operation – since it makes no sense to be in
 multiple states at once. However, one might wish to exclude a specific state:
 
-```
+```lisp
 [* (serine psite).[not :p]]
 ```
 
@@ -245,7 +257,7 @@ one empty site.
 ## Reactions
 
 Reactions are specified using the ->> infix operator, as follows:
-```
+```lisp
 {lhs-pattern ->> rhs-pattern}
 ```
 
@@ -254,7 +266,7 @@ pattern to those on the right hand side. Patterns are written separated by the
 + symbol. For example, to write the reaction for scaffold binding to mapk via
 the A/S sites, we write:
 
-```
+```lisp
 {[scaffold _ * *] + [mapk _ *] ->> [[scaffold 1 * *][mapk 1*]]}
 ```
 
@@ -263,7 +275,7 @@ ambiguity may exist in specifying a reaction. In this case, it is possible to la
 each monomer using the dot operator. Here is the equivalent reaction where
 we have explicitly labeled the monomers:
 
-```
+```lisp
 {[scaffold.a _ * *] + [mapk.b _ *] ->> [[scaffold.a 1 * *][mapk.b 1*]]}
 ```
 
@@ -290,7 +302,7 @@ assumes it is compartment by default).
 
 To specify the binding of ligand to receptor, we write: 
 
-```
+```lisp
 {[receptor _] + [ligand _] @ :outer ->> [[receptor 1][ligand 1]]}
 ```
 
@@ -305,7 +317,7 @@ location class is membrane; since it is not part of an @ expression, little b
 infers that the reaction’s location-class is membrane. In fact, it is an error to
 have mismatching location classes in a reaction. For example,
 
-```
+```lisp
 {[receptor _] + [ligand _] ->> [[receptor 1][ligand 1]]}
 ```
 causes an error because receptor’s location class is membrane and ligand’s
@@ -320,13 +332,13 @@ If we write, `{[ion] @ :inner ->> [ion] @ :outer}`, it’s not clear what
 location class :inner and :outer refer to. There may be other location classes
 with :inner and :outer fields – which one is it? When this problem arises, we
 specify the location class explicitly:
-```
+```lisp
 {[ion] @ :inner @ membrane ->> [ion] @ :outer}
 ```
 The @ operator is evaluated left to right. So this is equivalent to:
 `{{[ion] @ :inner} @ membrane ->> [ion] @ :outer}`
 The ligand-receptor reaction could be written explicitly as:
-```
+```lisp
 {{[receptor _] + [ligand _] @ :outer} @ membrane
  ->> [[receptor 1][ligand 1]]}
 ```
@@ -340,7 +352,7 @@ highlighted brackets).
 ## Kinetics
 
 Kinetics are specified using the .SET-RATE-FUNCTION field:
-```
+```lisp
 (define r {[scaffold _ * *] + [mapk _ *]
  ->> [[scaffold 1 * *][mapk 1 *]]})
 r.(set-rate-function ’mass-action 2)
@@ -358,7 +370,7 @@ variable names.
 Here’s an example which shows how to manually define kinetics based on the
 hill equation for a binding reaction:
 
-```
+```lisp
 {[scaffold _ * *] + [mapk _ *]
  ->> [[scaffold 1][mapk 1]]}.(set-rate-function
 ’custom-rate
